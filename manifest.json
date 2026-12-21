@@ -9,7 +9,7 @@
     "orientation": "portrait-primary",
     "icons": [
         {
-            "src": "image/bg-poster.webp",
+            "src": "assets/images/bg-poster.webp",
             "sizes": "any",
             "type": "image/webp",
             "purpose": "any maskable"

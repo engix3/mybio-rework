@@ -1,9 +1,9 @@
 window.CONFIG = {
     // Cursor: 'default' or path to .cur/.png file
-    // Put cursor files in the root folder or cursor/ folder
-    cursor: 'cursor/cursor.cur',      // main cursor
+    // Put cursor files in assets/cursor/
+    cursor: 'assets/cursor/cursor.cur',      // main cursor
     cursorHotspot: { x: 7, y: 4 },    // hotspot offset for main cursor
-    cursorLink: 'cursor/link.cur',    // cursor for links
+    cursorLink: 'assets/cursor/link.cur',    // cursor for links
     cursorLinkHotspot: { x: 7, y: 4 }, // hotspot offset for link cursor
 
     // Cursor trail (follows cursor)
@@ -41,10 +41,10 @@ window.CONFIG = {
 
     // Background settings
     background: {
-        poster: "image/bg-poster.webp",
+        poster: "assets/images/bg-poster.webp",
         // Modern browsers receive this compact format first; MP4 is retained as a fallback.
-        video_webm: "video/hatsune-miku-nostalgic-night-moewalls-com-1080p.webm",
-        video: "video/hatsune-miku-nostalgic-night-moewalls-com.mp4"
+        video_webm: "assets/video/hatsune-miku-nostalgic-night-moewalls-com-1080p.webm",
+        video: "assets/video/hatsune-miku-nostalgic-night-moewalls-com.mp4"
     },
 
     // Social Links
@@ -111,7 +111,7 @@ window.CONFIG = {
             enabled: true,
             title: "engivpn",
             description: "VPN-сервис для стабильного и удобного доступа без лишнего шума.",
-            icon: "image/vpn-icon.png",
+            icon: "assets/images/vpn-icon.png",
             link_text: "Telegram-бот",
             url: "https://t.me/engivpn_bot",
             secondary_link_text: "Личный кабинет",
@@ -121,7 +121,7 @@ window.CONFIG = {
             enabled: true,
             title: "ReWave",
             description: "Мощный исполнитель скриптов для Roblox, созданный для того, чтобы вы могли максимально эффективно использовать скрипты.",
-            icon: "image/GradientWave.png",
+            icon: "assets/images/GradientWave.png",
             link_text: "Сайт",
             url: "https://re-wave.vercel.app",
         },
@@ -129,7 +129,7 @@ window.CONFIG = {
             enabled: true,
             title: "Vibes",
             description: "Модифицированная версия расширения Vibes (русский язык, ваниловый режим, поддержка ВК).\nОписание: Питч-шифтер, регулятор скорости и реверберация для любого видео или аудио. Включает в себя эффекты slowed+reverb, пресеты в стиле nightcore и бодрящего краба!",
-            icon: "image/Vibes.png",
+            icon: "assets/images/Vibes.png",
             link_text: "GitHub",
             url: "https://github.com/engix3/vibes-modded/releases",
         }
@@ -140,14 +140,8 @@ window.CONFIG = {
         user_id: "1257675618175422576",
         copy_id: "engi4"
     },
-    lastfm: {
-        username: "engi2",
-        // SECURITY NOTE: Last.fm read-keys are public by design, BUT once committed they
-        // live in git history forever (including forks). If you fork: generate your own
-        // key at https://www.last.fm/api/account/create and replace it here. If you're
-        // worried about quota abuse, proxy the call through a serverless route (see
-        // api/deezer.js for a template) and keep the key in an environment variable.
-        api_key: "d150e3e4d37438b5a18bb0f942f3275a"
+    listenbrainz: {
+        username: "engitt"
     },
 
     // Context Menu

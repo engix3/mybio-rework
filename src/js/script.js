@@ -1,7 +1,6 @@
 const CONFIG = window.CONFIG || {};
 const DISCORD_ID = CONFIG.discord?.user_id || "";
-const LASTFM_USERNAME = CONFIG.lastfm?.username || "";
-const LASTFM_API_KEY = CONFIG.lastfm?.api_key || "";
+const LISTENBRAINZ_USERNAME = CONFIG.listenbrainz?.username || "";
 
 // Detect mobile immediately (before any init functions)
 const isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry/i.test(navigator.userAgent);
@@ -22,7 +21,7 @@ initCursor(); // Apply custom cursor
 initClickEffect(); // Apply click effect
 initTechStats(); // Load specs immediately
 initDiscordCard();
-initLastFmCopyButton();
+initMusicCopyButton();
 connectLanyard();
 
 // --- SYSTEM ENTRY ---
@@ -52,7 +51,7 @@ overlay.addEventListener('click', async () => {
 
         try { initTypewriter(); } catch (_error) { /* Optional enhancement: retain the main page flow. */ }
         try { setGreeting(); } catch (_error) { /* Optional enhancement: retain the main page flow. */ }
-        try { updateLastFM(); } catch (_error) { /* Optional enhancement: retain the main page flow. */ }
+        try { updateListenBrainz(); } catch (_error) { /* Optional enhancement: retain the main page flow. */ }
         try { initSpotlight(); } catch (_error) { /* Optional enhancement: retain the main page flow. */ }
         initTooltips();
         initProjectsPopup();
@@ -183,10 +182,12 @@ function initTechStats() {
     }
 }
 
-// --- LAST.FM INTEGRATION ---
+// --- LISTENBRAINZ INTEGRATION ---
 let lastSongName = "";
 let lastIsPlaying = null;
 let playingCounter = 0;
+let hasCurrentTrack = false;
+let isFetchingMusic = false;
 
 // --- ALBUM ART API HELPERS (Deezer via Vercel API, MusicBrainz, iTunes) ---
 
@@ -305,8 +306,8 @@ async function findBestArt(artist, track, lastFmImage) {
     return result;
 }
 
-async function updateLastFM() {
-    if (!LASTFM_USERNAME || !LASTFM_API_KEY) return;
+async function updateListenBrainz() {
+    if (isFetchingMusic) return;
 
     const songTitleEl = document.getElementById('fm-song-title');
     const artistEl = document.getElementById('fm-artist');
@@ -318,31 +319,81 @@ async function updateLastFM() {
 
     if (!songTitleEl) return;
 
-    const url = `https://ws.audioscrobbler.com/2.0/?method=user.getrecenttracks&user=${LASTFM_USERNAME}&api_key=${LASTFM_API_KEY}&format=json&limit=1&_=${Date.now()}`;
+    const setStatus = (text, isPlaying = false) => {
+        if (!statusEl) return;
+        statusEl.textContent = text;
+        statusEl.className = isPlaying
+            ? "text-[10px] font-bold text-green-500 uppercase tracking-wider leading-none truncate animate-pulse smooth-all"
+            : "text-[10px] font-bold text-neutral-500 uppercase tracking-wider leading-none truncate smooth-all";
+    };
 
+    if (!LISTENBRAINZ_USERNAME) {
+        setStatus("UNAVAILABLE");
+        songTitleEl.textContent = "Not configured";
+        artistEl.textContent = "Set ListenBrainz username";
+        hasCurrentTrack = false;
+        return;
+    }
+
+    const encodedUser = encodeURIComponent(LISTENBRAINZ_USERNAME);
+    const profileUrl = `https://listenbrainz.org/user/${encodedUser}/`;
+    const playingNowUrl = `https://api.listenbrainz.org/1/user/${encodedUser}/playing-now`;
+    const recentListensUrl = `https://api.listenbrainz.org/1/user/${encodedUser}/listens?count=1`;
+
+    isFetchingMusic = true;
     try {
-        const response = await fetch(url);
-        const data = await response.json();
+        let listen = null;
+        let rawIsPlaying = false;
 
-        if (!data.recenttracks || !data.recenttracks.track || data.recenttracks.track.length === 0) return;
+        const playingNowRes = await fetch(playingNowUrl, { cache: 'no-store' });
+        if (!playingNowRes.ok) {
+            throw new Error(`ListenBrainz playing-now HTTP ${playingNowRes.status}`);
+        }
+        const playingNowData = await playingNowRes.json();
+        const playingList = playingNowData?.payload?.listens;
 
-        const track = data.recenttracks.track[0];
-        const currentSongName = track.name;
-        const currentArtist = track.artist['#text'];
+        // ListenBrainz can return payload.playing_now = true even when listens is empty.
+        if (Array.isArray(playingList) && playingList.length > 0) {
+            listen = playingList[0];
+            rawIsPlaying = true;
+        } else {
+            const recentRes = await fetch(recentListensUrl, { cache: 'no-store' });
+            if (!recentRes.ok) {
+                throw new Error(`ListenBrainz listens HTTP ${recentRes.status}`);
+            }
+            const recentData = await recentRes.json();
+            const recentList = recentData?.payload?.listens;
+            if (Array.isArray(recentList) && recentList.length > 0) {
+                listen = recentList[0];
+            }
+        }
+
+        if (!listen || !listen.track_metadata) {
+            if (!hasCurrentTrack) {
+                lastIsPlaying = null;
+                setStatus("NO SCROBBLES YET");
+                songTitleEl.textContent = "No tracks yet";
+                artistEl.textContent = "Waiting for listens";
+                if (songLinkEl) songLinkEl.href = profileUrl;
+                if (linkEl) linkEl.href = profileUrl;
+            }
+            return;
+        }
+
+        const metadata = listen.track_metadata;
+        const currentSongName = metadata.track_name || "Unknown Track";
+        const currentArtist = metadata.artist_name || "Unknown Artist";
+        hasCurrentTrack = true;
 
         // Anti-flicker logic
-        const rawIsPlaying = (track['@attr'] && track['@attr'].nowplaying === "true") ? true : false;
         let finalIsPlaying = rawIsPlaying;
 
         if (rawIsPlaying) {
             playingCounter = 0;
             finalIsPlaying = true;
-        } else {
-            if (lastIsPlaying === true) {
-                playingCounter++;
-                if (playingCounter < 4) finalIsPlaying = true;
-                else finalIsPlaying = false;
-            }
+        } else if (lastIsPlaying === true) {
+            playingCounter++;
+            finalIsPlaying = playingCounter < 4;
         }
 
         // Cache key combines artist + title so two tracks with the same title don't collide.
@@ -355,26 +406,23 @@ async function updateLastFM() {
             infoContainer.style.opacity = '0';
             artEl.style.opacity = '0';
 
+            const caaReleaseMbid = metadata.mbid_mapping?.caa_release_mbid;
+            const artCandidate = caaReleaseMbid
+                ? `https://coverartarchive.org/release/${encodeURIComponent(caaReleaseMbid)}/front-500`
+                : null;
+
             setTimeout(() => {
                 // Show text with smooth animation
                 songTitleEl.textContent = currentSongName;
                 artistEl.textContent = currentArtist;
                 const vkSearchUrl = `https://vk.com/audio?q=${encodeURIComponent(currentSongName + " " + currentArtist)}`;
-                songLinkEl.href = vkSearchUrl;
+                if (songLinkEl) songLinkEl.href = vkSearchUrl;
                 if (linkEl) linkEl.href = vkSearchUrl;
                 infoContainer.style.opacity = '1';
 
-                // Load art asynchronously
-                let rawLastFmArt = "";
-                if (track.image && track.image.length > 3 && track.image[3]['#text']) rawLastFmArt = track.image[3]['#text'];
-                else if (track.image && track.image.length > 2 && track.image[2]['#text']) rawLastFmArt = track.image[2]['#text'];
-
-                const isDefault = rawLastFmArt.includes("2a96cbd8b46e442fc41c2b86b821562f") || rawLastFmArt === "";
-                const artCandidate = isDefault ? null : rawLastFmArt;
-
                 // Search for art in background
                 findBestArt(currentArtist, currentSongName, artCandidate).then(finalArtUrl => {
-                    if (finalArtUrl) {
+                    if (finalArtUrl && lastSongName === currentTrackKey) {
                         artEl.src = finalArtUrl;
                         artEl.onload = () => { artEl.style.opacity = '1'; };
                     }
@@ -385,44 +433,51 @@ async function updateLastFM() {
         if (lastIsPlaying !== finalIsPlaying) {
             lastIsPlaying = finalIsPlaying;
             if (finalIsPlaying) {
-                statusEl.textContent = "LISTENING NOW";
-                statusEl.className = "text-[10px] font-bold text-green-500 uppercase tracking-wider mb-0.5 animate-pulse smooth-all";
+                setStatus("LISTENING NOW", true);
             } else {
-                statusEl.textContent = "LAST LISTENED TRACK";
-                statusEl.className = "text-[10px] font-bold text-neutral-500 uppercase tracking-wider mb-0.5 smooth-all";
+                setStatus("LAST LISTENED TRACK", false);
             }
         }
 
     } catch (error) {
-        console.error("LastFM Error:", error);
+        console.error("ListenBrainz Error:", error);
+        if (!hasCurrentTrack) {
+            setStatus("UNAVAILABLE");
+            songTitleEl.textContent = "Could not load";
+            artistEl.textContent = "ListenBrainz unavailable";
+            if (songLinkEl) songLinkEl.href = profileUrl;
+            if (linkEl) linkEl.href = profileUrl;
+        }
+    } finally {
+        isFetchingMusic = false;
     }
 }
 
-// Last.fm polling. Pauses when the tab is hidden so we don't burn API quota or battery.
-const LASTFM_POLL_MS = 15000;
-let lastfmTimer = null;
-function startLastFmPolling() {
-    if (lastfmTimer != null) return;
-    lastfmTimer = setInterval(updateLastFM, LASTFM_POLL_MS);
+// ListenBrainz polling. Pauses when the tab is hidden so we don't waste requests or battery.
+const LISTENBRAINZ_POLL_MS = 15000;
+let musicPollTimer = null;
+function startMusicPolling() {
+    if (musicPollTimer != null) return;
+    musicPollTimer = setInterval(updateListenBrainz, LISTENBRAINZ_POLL_MS);
 }
-function stopLastFmPolling() {
-    if (lastfmTimer == null) return;
-    clearInterval(lastfmTimer);
-    lastfmTimer = null;
+function stopMusicPolling() {
+    if (musicPollTimer == null) return;
+    clearInterval(musicPollTimer);
+    musicPollTimer = null;
 }
 // Don't kick off the first request or the interval at all when the tab is opened
 // hidden (e.g. ctrl-click, restored session). visibilitychange will start polling
 // the moment the user actually looks at the page.
 if (document.visibilityState !== 'hidden') {
-    updateLastFM();
-    startLastFmPolling();
+    updateListenBrainz();
+    startMusicPolling();
 }
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
-        stopLastFmPolling();
+        stopMusicPolling();
     } else {
-        updateLastFM();
-        startLastFmPolling();
+        updateListenBrainz();
+        startMusicPolling();
     }
 });
 
@@ -434,7 +489,7 @@ const discordPublicBadgeMap = [
     { flag: 1 << 1, title: 'Partnered Server Owner', icon: 'fa-solid fa-handshake-angle', className: 'partner' },
     { flag: 1 << 2, title: 'HypeSquad Events', icon: 'fa-solid fa-bolt', className: 'hypesquad' },
     { flag: 1 << 3, title: 'Bug Hunter Level 1', icon: 'fa-solid fa-bug', className: 'bug-hunter' },
-    { flag: 1 << 6, title: 'HypeSquad Bravery', image: 'image/discord-hypesquad-bravery.png', className: 'house-bravery' },
+    { flag: 1 << 6, title: 'HypeSquad Bravery', image: 'assets/images/discord-hypesquad-bravery.png', className: 'house-bravery' },
     { flag: 1 << 7, title: 'HypeSquad Brilliance', icon: 'fa-solid fa-sun', className: 'house-brilliance' },
     { flag: 1 << 8, title: 'HypeSquad Balance', icon: 'fa-solid fa-scale-balanced', className: 'house-balance' },
     { flag: 1 << 9, title: 'Early Supporter', icon: 'fa-solid fa-gem', className: 'early-supporter' },
@@ -1438,9 +1493,9 @@ function initDiscordCard() {
     if (card) card.addEventListener('click', copyDiscordNick);
 }
 
-function initLastFmCopyButton() {
+function initMusicCopyButton() {
     const button = document.getElementById('copy-lastfm');
-    if (button) button.addEventListener('click', copyLastFM);
+    if (button) button.addEventListener('click', copyTrack);
 }
 
 function showCopyResult({ icon, title, message, progressBarColor, timeout = 2000 }, copied) {
@@ -1462,12 +1517,13 @@ function copyDiscordNick() {
     });
 }
 
-function copyLastFM() {
+function copyTrack() {
+    if (!hasCurrentTrack) return;
     const song = document.getElementById('fm-song-title').textContent;
     const artist = document.getElementById('fm-artist').textContent;
-    if (!song || song === "Searching..." || song === "No Data") return;
+    if (!song || !artist) return;
     copyToClipboard(`${song} - ${artist}`).then((copied) => {
-        showCopyResult({ icon: 'fa-solid fa-music', title: 'Last.fm', message: 'Track name copied', progressBarColor: '#b90000' }, copied);
+        showCopyResult({ icon: 'fa-solid fa-music', title: 'ListenBrainz', message: 'Track name copied', progressBarColor: '#eb743b' }, copied);
     });
 }
 

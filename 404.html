@@ -12,7 +12,7 @@
     <meta name="robots" content="noindex, follow">
 
     <!-- Preload Resources -->
-    <link rel="preload" href="image/bg-poster.webp" as="image">
+    <link rel="preload" href="/assets/images/bg-poster.webp" as="image">
 
     <!-- Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.3.0"></script>
@@ -25,8 +25,8 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700;900&family=Quicksand:wght@300;500;700;900&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;500;700;900&family=Montserrat:wght@400;500;700&display=swap"
         rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
-    <script src="system.js"></script>
+    <link rel="stylesheet" href="/src/css/style.css">
+    <script src="/src/js/system.js"></script>
 </head>
 
 <body class="text-white min-h-screen w-screen flex flex-col items-center justify-center overflow-hidden relative">
@@ -47,7 +47,7 @@
     <!-- Background -->
     <div id="vignette"></div>
     <!-- 1. Статичная картинка (лежит в самом низу, видна сразу) -->
-    <img id="bg-poster" src="image/bg-poster.webp" alt="Background">
+    <img id="bg-poster" src="/assets/images/bg-poster.webp" alt="Background">
 
     <!-- Main 404 Content -->
     <div id="main-container" class="relative z-10 w-full max-w-md p-4 flex flex-grow flex items-center justify-center">
@@ -114,7 +114,7 @@
             <i class="fa-brands fa-github text-xs w-5 text-center"></i> Source Code
         </a>
         <div class="h-[1px] bg-white/10 w-full my-0.5"></div>
-        <button id="context-reboot-action" type="button" data-reboot-redirect="index.html" class="menu-item text-red-400 hover:text-red-300">
+        <button id="context-reboot-action" type="button" data-reboot-redirect="/index.html" class="menu-item text-red-400 hover:text-red-300">
             <i class="fa-solid fa-rotate-right text-xs w-5 text-center"></i> Restart System
         </button>
     </div>
@@ -154,7 +154,7 @@
             const returnHomeButton = document.getElementById('return-home');
             if (returnHomeButton) {
                 returnHomeButton.addEventListener('click', () => {
-                    window.location.assign('index.html');
+                    window.location.assign('/index.html');
                 });
             }
         });

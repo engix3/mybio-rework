@@ -5,9 +5,7 @@ export default [
     {
         ignores: [
             'node_modules/**',
-            'video/**',
-            'image/**',
-            'cursor/**'
+            'assets/**'
         ]
     },
     js.configs.recommended,
