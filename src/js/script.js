@@ -22,7 +22,10 @@ initClickEffect(); // Apply click effect
 initTechStats(); // Load specs immediately
 initDiscordCard();
 initMusicCopyButton();
-connectLanyard();
+if (document.visibilityState !== 'hidden') {
+    updateDiscordStatus();
+    startLanyardPolling();
+}
 
 // --- SYSTEM ENTRY ---
 overlay.addEventListener('click', async () => {
@@ -481,9 +484,8 @@ document.addEventListener('visibilitychange', () => {
     }
 });
 
-// --- DISCORD INTEGRATION (LANYARD) ---
+// --- DISCORD INTEGRATION (LANYARD VIA VERCEL PROXY) ---
 let discordTimer = null;
-let lanyardHeartbeatInterval = null;
 const discordPublicBadgeMap = [
     { flag: 1 << 0, title: 'Discord Staff', icon: 'fa-solid fa-staff-snake', className: 'staff' },
     { flag: 1 << 1, title: 'Partnered Server Owner', icon: 'fa-solid fa-handshake-angle', className: 'partner' },
@@ -509,64 +511,71 @@ const statusColors = {
     offline: "#80848e"
 };
 
-// Reconnect with exponential backoff (capped) so a Lanyard outage doesn't hammer the endpoint.
-const LANYARD_BACKOFF_MIN = 2000;
-const LANYARD_BACKOFF_MAX = 60000;
-let lanyardBackoff = LANYARD_BACKOFF_MIN;
-let lanyardReconnectTimer = null;
+const DISCORD_PROXY_HOSTS = new Set([
+    'cdn.discordapp.com',
+    'media.discordapp.net',
+    'i.scdn.co'
+]);
 
-function scheduleLanyardReconnect() {
-    if (lanyardReconnectTimer) return;
-    const delay = lanyardBackoff;
-    lanyardReconnectTimer = setTimeout(() => {
-        lanyardReconnectTimer = null;
-        connectLanyard();
-    }, delay);
-    // Exponential growth, capped
-    lanyardBackoff = Math.min(LANYARD_BACKOFF_MAX, Math.floor(lanyardBackoff * 1.7));
+function proxyDiscordAsset(url) {
+    if (!url || typeof url !== 'string') return "";
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol === 'https:' && DISCORD_PROXY_HOSTS.has(parsed.hostname)) {
+            return `/api/discord-asset?url=${encodeURIComponent(parsed.href)}`;
+        }
+    } catch {
+        return "";
+    }
+    return url;
 }
 
-function connectLanyard() {
-    if (!DISCORD_ID) return;
+// Poll Lanyard through our Vercel proxy so visitors in regions where Discord is blocked
+// still get live presence and avatars without waiting on a blocked WebSocket.
+const LANYARD_POLL_MS = 15000;
+let lanyardPollTimer = null;
+let isFetchingLanyard = false;
 
-    const ws = new WebSocket('wss://api.lanyard.rest/socket');
-    ws.onopen = () => {
-        // Successful connection -> reset backoff so the next failure starts small again
-        lanyardBackoff = LANYARD_BACKOFF_MIN;
-        ws.send(JSON.stringify({ op: 2, d: { subscribe_to_id: DISCORD_ID } }));
-
-        if (lanyardHeartbeatInterval) clearInterval(lanyardHeartbeatInterval);
-        lanyardHeartbeatInterval = setInterval(() => {
-            if (ws.readyState === WebSocket.OPEN) {
-                ws.send(JSON.stringify({ op: 3 }));
-            }
-        }, 30000);
-    };
-    ws.onmessage = (event) => {
-        try {
-            const data = JSON.parse(event.data);
-            if (data.t === 'INIT_STATE' || data.t === 'PRESENCE_UPDATE') updateStatus(data.d);
-        } catch (_error) { /* Optional enhancement: retain the main page flow. */ }
-    };
-    ws.onclose = () => {
-        if (lanyardHeartbeatInterval) {
-            clearInterval(lanyardHeartbeatInterval);
-            lanyardHeartbeatInterval = null;
+async function updateDiscordStatus() {
+    if (!DISCORD_ID || isFetchingLanyard) return;
+    isFetchingLanyard = true;
+    try {
+        const res = await fetch(`/api/lanyard?id=${encodeURIComponent(DISCORD_ID)}`);
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json?.success && json.data) {
+            updateStatus(json.data);
         }
-        scheduleLanyardReconnect();
-    };
-    ws.onerror = () => {
-        if (lanyardHeartbeatInterval) {
-            clearInterval(lanyardHeartbeatInterval);
-            lanyardHeartbeatInterval = null;
-        }
-        // onclose will follow and schedule the reconnect.
-    };
+    } catch (error) {
+        console.error("Lanyard Proxy Error:", error);
+    } finally {
+        isFetchingLanyard = false;
+    }
 }
+
+function startLanyardPolling() {
+    if (lanyardPollTimer != null || !DISCORD_ID) return;
+    lanyardPollTimer = setInterval(updateDiscordStatus, LANYARD_POLL_MS);
+}
+
+function stopLanyardPolling() {
+    if (lanyardPollTimer == null) return;
+    clearInterval(lanyardPollTimer);
+    lanyardPollTimer = null;
+}
+
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+        stopLanyardPolling();
+    } else {
+        updateDiscordStatus();
+        startLanyardPolling();
+    }
+});
 
 function animateChange(element, newValue, type = 'text') {
     if (!element) return;
-    if (type === 'image' && element.src === newValue) return;
+    if (type === 'image' && element.getAttribute('src') === newValue) return;
     if (type === 'text' && element.textContent === newValue) return;
 
     element.style.opacity = '0';
@@ -596,9 +605,17 @@ function renderStatusIcon(element, iconClass) {
 
 function setImageContent(element, src, className) {
     if (!element) return;
-    element.replaceChildren();
-    if (!src) return;
+    if (!src) {
+        element.replaceChildren();
+        return;
+    }
 
+    const existing = element.firstElementChild;
+    if (existing && existing.tagName === 'IMG' && existing.getAttribute('src') === src && existing.className === className) {
+        return;
+    }
+
+    element.replaceChildren();
     const image = document.createElement('img');
     image.src = src;
     image.className = className;
@@ -617,28 +634,30 @@ function updateStatus(data) {
     const badgesEl = document.getElementById('discord-badges');
     const subTextEl = document.getElementById('discord-sub-text');
 
-    if (!data.discord_user) return;
+    if (!data?.discord_user) return;
 
     const user = data.discord_user;
-    const userAvatarUrl = user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=512` : `https://cdn.discordapp.com/embed/avatars/0.png`;
-    const statusColor = statusColors[data.discord_status] || statusColors.offline;
+    const rawAvatarUrl = user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=512` : `https://cdn.discordapp.com/embed/avatars/0.png`;
+    const userAvatarUrl = proxyDiscordAsset(rawAvatarUrl);
+    const discordStatus = statusColors[data.discord_status] ? data.discord_status : 'offline';
+    const statusColor = statusColors[discordStatus];
 
     if (mainAvatar) {
-        if (mainAvatar.src !== userAvatarUrl) {
-            mainAvatar.src = userAvatarUrl;
+        if (mainAvatar.getAttribute('src') !== userAvatarUrl) {
             mainAvatar.onload = () => mainAvatar.classList.remove('opacity-0');
+            mainAvatar.src = userAvatarUrl;
         }
 
         const avatarRing = document.getElementById('avatar-ring');
         if (avatarRing) {
             avatarRing.classList.remove('online', 'idle', 'dnd', 'offline');
-            avatarRing.classList.add(data.discord_status);
+            avatarRing.classList.add(discordStatus);
         }
     }
 
     const avatarDecorationAsset = user.avatar_decoration_data?.asset;
     const avatarDecorationUrl = avatarDecorationAsset
-        ? `https://cdn.discordapp.com/avatar-decoration-presets/${avatarDecorationAsset}.png?size=240&passthrough=true`
+        ? proxyDiscordAsset(`https://cdn.discordapp.com/avatar-decoration-presets/${avatarDecorationAsset}.png?size=240&passthrough=true`)
         : "";
 
     if (usernameEl) usernameEl.textContent = user.global_name || user.username;
@@ -654,7 +673,7 @@ function updateStatus(data) {
 
         // Add guild badge icon if available
         if (tagIconEl && user.primary_guild.badge) {
-            const badgeUrl = `https://cdn.discordapp.com/guild-tag-badges/${user.primary_guild.identity_guild_id}/${user.primary_guild.badge}.png?size=64`;
+            const badgeUrl = proxyDiscordAsset(`https://cdn.discordapp.com/guild-tag-badges/${user.primary_guild.identity_guild_id}/${user.primary_guild.badge}.png?size=64`);
             setImageContent(tagIconEl, badgeUrl, 'w-3 h-3 rounded-sm object-cover');
             tagIconEl.style.display = 'flex';
         } else if (tagIconEl) {
@@ -702,7 +721,7 @@ function updateStatus(data) {
         let largeIcon = game.assets?.large_image;
         if (largeIcon?.startsWith('mp:')) largeIcon = largeIcon.replace('mp:', 'https://media.discordapp.net/');
         else if (largeIcon) largeIcon = `https://cdn.discordapp.com/app-assets/${game.application_id}/${largeIcon}.png`;
-        newLargeImage = largeIcon || userAvatarUrl;
+        newLargeImage = largeIcon ? proxyDiscordAsset(largeIcon) : userAvatarUrl;
         isSquareImage = !!largeIcon;
 
         if (game.assets?.small_image) {
@@ -712,7 +731,7 @@ function updateStatus(data) {
 
             showDot = true;
             dotClass = "absolute -bottom-1.5 -right-1.5 w-5 h-5 rounded-full border-2 border-[#111] bg-[#111] flex items-center justify-center overflow-hidden transition-all duration-300";
-            dotImageUrl = smallIcon;
+            dotImageUrl = proxyDiscordAsset(smallIcon);
             dotBackgroundColor = 'transparent';
         } else {
             showDot = !isSquareImage;
@@ -736,7 +755,7 @@ function updateStatus(data) {
         newStatusName = data.spotify.song;
         newStatusIconClass = 'fa-brands fa-spotify text-green-400 text-[10px] ml-0.5';
         activityStateStr = data.spotify.artist;
-        newLargeImage = data.spotify.album_art_url;
+        newLargeImage = proxyDiscordAsset(data.spotify.album_art_url);
         isSquareImage = true;
         showDot = false;
 
@@ -749,7 +768,7 @@ function updateStatus(data) {
         }
     }
     else {
-        newStatusPrefix = data.discord_status.charAt(0).toUpperCase() + data.discord_status.slice(1);
+        newStatusPrefix = discordStatus.charAt(0).toUpperCase() + discordStatus.slice(1);
         newStatusName = "";
         newStatusIconClass = '';
         activityStateStr = "Chilling";
@@ -782,7 +801,7 @@ function updateStatus(data) {
 
     if (cardAvatar.className !== avatarClass) cardAvatar.className = avatarClass;
 
-    if (cardAvatar.src !== newLargeImage) {
+    if (cardAvatar.getAttribute('src') !== newLargeImage) {
         cardAvatar.style.opacity = '0';
         setTimeout(() => {
             cardAvatar.src = newLargeImage;
@@ -1145,7 +1164,7 @@ function syncAvatarDecoration(element, url) {
         return;
     }
 
-    if (element.src !== url) {
+    if (element.getAttribute('src') !== url) {
         element.classList.add('opacity-0');
         element.onload = () => element.classList.remove('opacity-0');
         element.src = url;

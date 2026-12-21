@@ -33,8 +33,8 @@
 * **Cinematic Mode:** нажмите `INSERT` или `H` на ПК, чтобы скрыть интерфейс и оставить только фон.
 
 ### 🔌 Живые интеграции
-* **Discord (через Lanyard):**
-  * Живой статус, аватар, украшение аватара, бейджи, тег гильдии и никнейм.
+* **Discord (через Lanyard + Vercel-прокси):**
+  * Статус и изображения Discord (аватар, украшение, бейдж гильдии, иконки игр и обложки Spotify) проксируются через `/api/lanyard` и `/api/discord-asset`, поэтому работают и без VPN в регионах с блокировкой Discord.
   * Отображение текущей активности/игры или Spotify.
   * Индикация статуса цветом рамки аватара и иконкой мобильного клиента.
 * **ListenBrainz (без API-ключа):**
@@ -60,7 +60,9 @@ mybio-rework/
 │   └── workflows/
 │       └── quality.yml        # CI-проверки качества на GitHub Actions
 ├── api/
-│   └── deezer.js              # Vercel Serverless proxy для поиска обложек Deezer
+│   ├── deezer.js              # Vercel Serverless proxy для поиска обложек Deezer
+│   ├── discord-asset.js       # Vercel Serverless proxy для изображений Discord/Spotify
+│   └── lanyard.js             # Vercel Serverless proxy для статуса Discord (Lanyard)
 ├── assets/
 │   ├── cursor/                # Кастомные курсоры (.cur)
 │   ├── images/                # Постер, иконки проектов, бейджи и скриншот

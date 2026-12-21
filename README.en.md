@@ -33,8 +33,8 @@
 * **Cinematic Mode:** press `INSERT` or `H` on desktop to hide the UI and keep only the background.
 
 ### 🔌 Live Integrations
-* **Discord (via Lanyard):**
-  * Live status, avatar, avatar decoration, public badges, guild tag, and nickname.
+* **Discord (via Lanyard + Vercel proxy):**
+  * Presence and Discord images (avatar, decoration, guild badge, activity icons, and Spotify covers) are proxied through `/api/lanyard` and `/api/discord-asset` so they load even where Discord is blocked.
   * Current game/activity or Spotify display.
   * Dynamic avatar ring color and mobile indicator.
 * **ListenBrainz (no API key required):**
@@ -60,7 +60,9 @@ mybio-rework/
 │   └── workflows/
 │       └── quality.yml        # GitHub Actions CI quality checks
 ├── api/
-│   └── deezer.js              # Vercel Serverless proxy for Deezer cover search
+│   ├── deezer.js              # Vercel Serverless proxy for Deezer cover search
+│   ├── discord-asset.js       # Vercel Serverless proxy for Discord/Spotify images
+│   └── lanyard.js             # Vercel Serverless proxy for Discord presence (Lanyard)
 ├── assets/
 │   ├── cursor/                # Custom cursors (.cur)
 │   ├── images/                # Poster, project icons, badges, and preview screenshot
