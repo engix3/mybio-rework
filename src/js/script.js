@@ -22,10 +22,6 @@ initClickEffect(); // Apply click effect
 initTechStats(); // Load specs immediately
 initDiscordCard();
 initMusicCopyButton();
-if (document.visibilityState !== 'hidden') {
-    updateDiscordStatus();
-    startLanyardPolling();
-}
 
 // --- SYSTEM ENTRY ---
 overlay.addEventListener('click', async () => {
@@ -564,6 +560,10 @@ function stopLanyardPolling() {
     lanyardPollTimer = null;
 }
 
+if (document.visibilityState !== 'hidden') {
+    updateDiscordStatus();
+    startLanyardPolling();
+}
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
         stopLanyardPolling();

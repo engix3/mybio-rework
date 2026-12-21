@@ -78,4 +78,8 @@ test('Discord presence and media go through hardened Vercel proxies', async () =
     assert.match(assetProxy, /parsed\.protocol !== 'https:'/);
     assert.match(assetProxy, /ALLOWED_IMAGE_TYPE_RE/);
     assert.match(assetProxy, /X-Content-Type-Options', 'nosniff'/);
+    assert.ok(
+        script.indexOf('let isFetchingLanyard') < script.indexOf('updateDiscordStatus();'),
+        'updateDiscordStatus() must run after its module-level state is initialized'
+    );
 });
