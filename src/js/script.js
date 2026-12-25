@@ -13,6 +13,14 @@ const mainContainer = document.getElementById('main-container');
 const videoBg = document.getElementById('video-bg');
 
 let entered = false;
+let catalogProjects = [];
+const catalogState = {
+    query: '',
+    view: 'grid',
+    expanded: new Set(),
+    switchTimer: null
+};
+const specCopyTimers = new WeakMap();
 
 // Initialize Services
 initConfig();
@@ -101,48 +109,27 @@ function initTechStats() {
     const closeSpecsPopup = document.getElementById('close-specs-popup');
 
     if (mobileSpecsBtn && mobileSpecsPopup) {
+        const replaySpecsAnimation = () => {
+            const items = mobileSpecsContent.querySelectorAll('.spec-card, .spec-copy-all');
+            items.forEach((el, index) => {
+                el.classList.remove('modal-item-in');
+                el.style.setProperty('--item-delay', `${index * 40}ms`);
+                void el.offsetWidth;
+                el.classList.add('modal-item-in');
+            });
+        };
+
         const openPopup = () => {
             mobileSpecsPopup.classList.remove('opacity-0', 'pointer-events-none');
             mobileSpecsContent.classList.remove('scale-95');
             mobileSpecsContent.classList.add('scale-100');
             mobileSpecsBtn.setAttribute('aria-expanded', 'true');
             mobileSpecsContent.setAttribute('tabindex', '-1');
+            replaySpecsAnimation();
             requestAnimationFrame(() => closeSpecsPopup.focus());
-
-            // Animate title
-            const specTitle = mobileSpecsContent.querySelector('.spec-title');
-            if (specTitle) {
-                specTitle.classList.remove('visible');
-                setTimeout(() => specTitle.classList.add('visible'), 50);
-            }
-
-            // Staggered animation for spec rows
-            const specRows = mobileSpecsContent.querySelectorAll('.spec-row');
-            specRows.forEach((row, index) => {
-                row.classList.remove('visible');
-                setTimeout(() => {
-                    row.classList.add('visible');
-                }, 150 + index * 80);
-            });
-
-            // Animate copy button
-            const copyBtn = mobileSpecsContent.querySelector('.spec-copy-btn');
-            if (copyBtn) {
-                copyBtn.classList.remove('visible');
-                setTimeout(() => copyBtn.classList.add('visible'), 150 + specRows.length * 80 + 100);
-            }
         };
 
         const closePopup = () => {
-            // Hide all animated elements
-            const specTitle = mobileSpecsContent.querySelector('.spec-title');
-            const specRows = mobileSpecsContent.querySelectorAll('.spec-row');
-            const copyBtn = mobileSpecsContent.querySelector('.spec-copy-btn');
-
-            if (specTitle) specTitle.classList.remove('visible');
-            specRows.forEach(row => row.classList.remove('visible'));
-            if (copyBtn) copyBtn.classList.remove('visible');
-
             mobileSpecsPopup.classList.add('opacity-0', 'pointer-events-none');
             mobileSpecsContent.classList.add('scale-95');
             mobileSpecsContent.classList.remove('scale-100');
@@ -161,14 +148,14 @@ function initTechStats() {
             if (e.target === mobileSpecsPopup) closePopup();
         });
         mobileSpecsContent.querySelectorAll('[data-copy-spec]').forEach((button) => {
-            button.addEventListener('click', () => copySpec(button.dataset.copySpec));
+            button.addEventListener('click', () => copySpec(button.dataset.copySpec, button));
         });
 
         const copyAllButton = document.getElementById('copy-all-specs');
         if (copyAllButton) {
             copyAllButton.addEventListener('click', () => {
                 animateClick(copyAllButton);
-                copyAllSpecs();
+                copyAllSpecs(copyAllButton);
             });
         }
 
@@ -1216,6 +1203,19 @@ function toSafeExternalUrl(value) {
     }
 }
 
+function projectIconClassForUrl(url) {
+    if (!url) return 'fa-solid fa-arrow-up-right-from-square';
+    if (url.includes('t.me/')) return 'fa-brands fa-telegram';
+    if (url.includes('github.com/')) return 'fa-brands fa-github';
+    return 'fa-solid fa-globe';
+}
+
+function projectStatusMeta(status) {
+    if (status === 'beta') return { color: '#fbbf24', label: 'BETA' };
+    if (status === 'archived') return { color: '#71717a', label: 'ARCHIVE' };
+    return { color: '#4ade80', label: 'ACTIVE' };
+}
+
 function createProjectLink(url, label, isSecondary = false) {
     const safeUrl = toSafeExternalUrl(url);
     if (!safeUrl) return null;
@@ -1224,79 +1224,257 @@ function createProjectLink(url, label, isSecondary = false) {
     link.href = safeUrl;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.className = `project-item-link${isSecondary ? ' secondary' : ''}`;
+    link.className = `catalog-link${isSecondary ? ' secondary' : ''}`;
 
-    const text = document.createElement('span');
-    text.textContent = label || (isSecondary ? 'More' : 'Open project');
     const icon = document.createElement('i');
-    icon.className = 'fa-solid fa-arrow-up-right-from-square text-[10px]';
+    icon.className = `${projectIconClassForUrl(safeUrl)} text-[9.5px]`;
     icon.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('span');
+    text.textContent = label || (isSecondary ? 'More' : 'Open');
 
-    link.append(text, icon);
+    link.append(icon, text);
     return link;
 }
 
-function initProjects(projectsConfig) {
-    const button = document.getElementById('projects-btn');
-    const list = document.getElementById('projects-list');
+function createProjectIcon(project, title, accentBorder) {
+    if (project.icon) {
+        const projectIcon = document.createElement('img');
+        projectIcon.src = project.icon;
+        projectIcon.alt = `${title} icon`;
+        projectIcon.className = 'catalog-icon';
+        return projectIcon;
+    }
 
-    if (!button || !list || !Array.isArray(projectsConfig) || projectsConfig.length === 0) return;
+    const fallbackIcon = document.createElement('div');
+    fallbackIcon.className = 'catalog-icon';
+    fallbackIcon.style.color = project.accent || '#4ade80';
+    fallbackIcon.style.borderColor = accentBorder;
+    const icon = document.createElement('i');
+    icon.className = `${project.fa_icon || 'fa-solid fa-cube'} text-sm`;
+    icon.setAttribute('aria-hidden', 'true');
+    fallbackIcon.appendChild(icon);
+    return fallbackIcon;
+}
 
-    const fragment = document.createDocumentFragment();
-
-    projectsConfig
+function normalizeProjects(projectsConfig) {
+    if (!Array.isArray(projectsConfig)) return [];
+    return projectsConfig
         .filter(project => project && project.enabled !== false)
-        .forEach(project => {
+        .map((project) => {
             const title = project.title || 'Project';
-            const item = document.createElement('div');
-            item.className = 'project-item';
+            const fullDesc = project.description || '';
+            const shortDesc = project.short_description || fullDesc;
+            const accent = project.accent || '#4ade80';
+            const hasMore = Boolean(fullDesc && (shortDesc !== fullDesc || fullDesc.length > 120 || fullDesc.includes('\n')));
+            return {
+                ...project,
+                title,
+                fullDesc,
+                shortDesc,
+                hasMore,
+                accent,
+                accentBorder: hexToRgbaSafe(accent, 0.38),
+                accentGlow: hexToRgbaSafe(accent, 0.08)
+            };
+        });
+}
 
-            const inner = document.createElement('div');
-            inner.className = 'project-item-inner';
-            const header = document.createElement('div');
-            header.className = 'project-item-header';
+function toggleCatalogCardExpanded(card, descBox, descEl, labelSpan, project) {
+    const key = project.title;
+    const nextExpanded = !catalogState.expanded.has(key);
+    if (nextExpanded) catalogState.expanded.add(key);
+    else catalogState.expanded.delete(key);
 
-            if (project.icon) {
-                const projectIcon = document.createElement('img');
-                projectIcon.src = project.icon;
-                projectIcon.alt = `${title} icon`;
-                projectIcon.className = 'project-item-icon';
-                header.appendChild(projectIcon);
-            } else {
-                const fallbackIcon = document.createElement('div');
-                fallbackIcon.className = 'project-item-icon-fallback';
-                const icon = document.createElement('i');
-                icon.className = 'fa-solid fa-shield-halved text-[13px]';
-                icon.setAttribute('aria-hidden', 'true');
-                fallbackIcon.appendChild(icon);
-                header.appendChild(fallbackIcon);
-            }
+    const startHeight = descBox.getBoundingClientRect().height;
+    descBox.style.height = `${startHeight}px`;
+    descEl.classList.add('swapping');
+    card.classList.toggle('expanded', nextExpanded);
+    labelSpan.textContent = nextExpanded ? 'less' : 'more';
 
-            const heading = document.createElement('h4');
-            heading.className = 'project-item-title';
-            heading.textContent = title;
-            header.appendChild(heading);
+    setTimeout(() => {
+        descEl.classList.toggle('clamped', !nextExpanded);
+        descEl.textContent = nextExpanded ? project.fullDesc : project.shortDesc;
 
-            const description = document.createElement('p');
-            description.className = 'project-item-description';
-            description.textContent = project.description || '';
-            description.style.whiteSpace = 'pre-line';
+        const prevHeight = descBox.style.height;
+        descBox.style.height = 'auto';
+        const targetHeight = descEl.getBoundingClientRect().height;
+        descBox.style.height = prevHeight;
+        void descBox.offsetHeight;
+
+        descBox.style.height = `${targetHeight}px`;
+        descEl.classList.remove('swapping');
+
+        const onDone = (event) => {
+            if (event.propertyName !== 'height') return;
+            descBox.style.height = 'auto';
+            descBox.removeEventListener('transitionend', onDone);
+        };
+        descBox.addEventListener('transitionend', onDone);
+        setTimeout(() => {
+            if (descBox.style.height !== 'auto') descBox.style.height = 'auto';
+        }, 420);
+    }, 90);
+}
+
+function renderProjectsCatalog({ animate = true } = {}) {
+    const list = document.getElementById('projects-list');
+    const showing = document.getElementById('projects-showing');
+    if (!list) return;
+
+    const query = catalogState.query.trim().toLowerCase();
+    const filtered = catalogProjects.filter((project) => {
+        if (!query) return true;
+        return (
+            project.title.toLowerCase().includes(query) ||
+            project.shortDesc.toLowerCase().includes(query) ||
+            project.fullDesc.toLowerCase().includes(query)
+        );
+    });
+
+    if (showing) {
+        showing.textContent = `// showing ${filtered.length} of ${catalogProjects.length}`;
+    }
+
+    const stage = document.createElement('div');
+    stage.className = `catalog-stage ${catalogState.view === 'grid' ? 'catalog-grid' : 'catalog-list'}`;
+
+    if (!filtered.length) {
+        const empty = document.createElement('div');
+        empty.className = `catalog-empty${animate ? ' modal-item-in' : ''}`;
+        empty.textContent = 'No matching projects found.';
+        stage.appendChild(empty);
+        list.replaceChildren(stage);
+        return;
+    }
+
+    filtered.forEach((project, idx) => {
+        const st = projectStatusMeta(project.status);
+        const delay = `${Math.min(idx, 10) * 32}ms`;
+
+        if (catalogState.view === 'list') {
+            const row = document.createElement('div');
+            row.className = `catalog-row${animate ? ' modal-item-in' : ''}`;
+            row.style.setProperty('--proj-accent', project.accent);
+            row.style.setProperty('--proj-accent-border', project.accentBorder);
+            row.style.setProperty('--item-delay', delay);
+
+            const icon = createProjectIcon(project, project.title, project.accentBorder);
+            const info = document.createElement('div');
+            info.className = 'flex-1 min-w-0';
+
+            const top = document.createElement('div');
+            top.className = 'flex items-center gap-1.5';
+            const dot = document.createElement('span');
+            dot.className = 'catalog-status-dot';
+            dot.style.backgroundColor = st.color;
+            dot.title = st.label;
+            const name = document.createElement('span');
+            name.className = 'catalog-title text-xs font-bold text-white truncate';
+            name.textContent = project.title;
+            top.append(dot, name);
+
+            const desc = document.createElement('div');
+            desc.className = 'catalog-desc text-[10px] text-neutral-400 truncate mt-0.5';
+            desc.textContent = project.shortDesc;
+            info.append(top, desc);
 
             const actions = document.createElement('div');
-            actions.className = 'project-item-actions';
+            actions.className = 'catalog-row-actions flex items-center gap-1 shrink-0';
             const primaryLink = createProjectLink(project.url, project.link_text);
             const secondaryLink = createProjectLink(project.secondary_url, project.secondary_link_text, true);
             if (primaryLink) actions.appendChild(primaryLink);
             if (secondaryLink) actions.appendChild(secondaryLink);
 
-            inner.append(header, description, actions);
-            item.appendChild(inner);
-            fragment.appendChild(item);
-        });
+            row.append(icon, info, actions);
+            stage.appendChild(row);
+            return;
+        }
 
-    if (!fragment.childNodes.length) return;
+        const isExpanded = catalogState.expanded.has(project.title);
+        const card = document.createElement('div');
+        card.className = `catalog-card${isExpanded ? ' expanded' : ''}${animate ? ' modal-item-in' : ''}`;
+        card.style.setProperty('--proj-accent', project.accent);
+        card.style.setProperty('--proj-accent-border', project.accentBorder);
+        card.style.setProperty('--proj-accent-glow', project.accentGlow);
+        card.style.setProperty('--item-delay', delay);
 
-    list.replaceChildren(fragment);
+        const top = document.createElement('div');
+        top.className = 'flex items-center gap-2.5';
+        const icon = createProjectIcon(project, project.title, project.accentBorder);
+        const meta = document.createElement('div');
+        meta.className = 'flex-1 min-w-0';
+
+        const nameRow = document.createElement('div');
+        nameRow.className = 'flex items-center gap-1.5';
+        const dot = document.createElement('span');
+        dot.className = 'catalog-status-dot';
+        dot.style.backgroundColor = st.color;
+        dot.title = st.label;
+        const name = document.createElement('h4');
+        name.className = 'catalog-title text-xs font-bold text-white truncate';
+        name.textContent = project.title;
+        nameRow.append(dot, name);
+
+        const sub = document.createElement('div');
+        sub.className = 'flex items-center gap-1.5 mt-0.5';
+        const statusLabel = document.createElement('span');
+        statusLabel.className = 'text-[9px] mono-font uppercase tracking-wider font-bold';
+        statusLabel.style.color = st.color;
+        statusLabel.textContent = st.label;
+        sub.appendChild(statusLabel);
+
+        meta.append(nameRow, sub);
+        top.append(icon, meta);
+
+        const descBox = document.createElement('div');
+        descBox.className = 'catalog-desc-box';
+        const desc = document.createElement('p');
+        desc.className = `catalog-desc${isExpanded ? '' : ' clamped'}`;
+        desc.textContent = isExpanded ? project.fullDesc : project.shortDesc;
+        descBox.appendChild(desc);
+
+        const footer = document.createElement('div');
+        footer.className = 'flex items-center flex-wrap gap-1.5 mt-auto pt-0.5';
+        const primaryLink = createProjectLink(project.url, project.link_text);
+        const secondaryLink = createProjectLink(project.secondary_url, project.secondary_link_text, true);
+        if (primaryLink) footer.appendChild(primaryLink);
+        if (secondaryLink) footer.appendChild(secondaryLink);
+
+        if (project.hasMore) {
+            const more = document.createElement('button');
+            more.type = 'button';
+            more.className = 'catalog-more-btn';
+            const labelSpan = document.createElement('span');
+            labelSpan.textContent = isExpanded ? 'less' : 'more';
+            const chevron = document.createElement('i');
+            chevron.className = 'fa-solid fa-chevron-down catalog-more-chevron';
+            chevron.setAttribute('aria-hidden', 'true');
+            more.append(labelSpan, chevron);
+            more.addEventListener('click', () => {
+                toggleCatalogCardExpanded(card, descBox, desc, labelSpan, project);
+            });
+            footer.appendChild(more);
+        }
+
+        card.append(top, descBox, footer);
+        stage.appendChild(card);
+    });
+
+    list.replaceChildren(stage);
+}
+
+function initProjects(projectsConfig) {
+    const button = document.getElementById('projects-btn');
+    const countEl = document.getElementById('projects-count');
+    const list = document.getElementById('projects-list');
+
+    if (!button || !list) return;
+
+    catalogProjects = normalizeProjects(projectsConfig);
+    if (!catalogProjects.length) return;
+
+    if (countEl) countEl.textContent = String(catalogProjects.length);
+    renderProjectsCatalog({ animate: false });
     button.classList.remove('hidden');
 }
 
@@ -1305,6 +1483,10 @@ function initProjectsPopup() {
     const popup = document.getElementById('projects-popup');
     const content = document.getElementById('projects-content');
     const close = document.getElementById('close-projects-popup');
+    const searchInput = document.getElementById('projects-search');
+    const viewToggle = document.getElementById('projects-view-toggle');
+    const btnGrid = document.getElementById('projects-view-grid');
+    const btnList = document.getElementById('projects-view-list');
 
     if (!button || !popup || !content || !close || button.dataset.bound === 'true') return;
 
@@ -1313,6 +1495,7 @@ function initProjectsPopup() {
         content.classList.remove('scale-95');
         content.classList.add('scale-100');
         content.setAttribute('tabindex', '-1');
+        renderProjectsCatalog({ animate: true });
         requestAnimationFrame(() => close.focus());
     };
 
@@ -1323,6 +1506,43 @@ function initProjectsPopup() {
         button.setAttribute('aria-expanded', 'false');
         button.focus();
     };
+
+    const switchView = (nextView, activeBtn, inactiveBtn) => {
+        if (catalogState.view === nextView) return;
+        catalogState.view = nextView;
+        if (viewToggle) viewToggle.dataset.view = nextView;
+        activeBtn.classList.add('active');
+        activeBtn.setAttribute('aria-pressed', 'true');
+        inactiveBtn.classList.remove('active');
+        inactiveBtn.setAttribute('aria-pressed', 'false');
+        activeBtn.classList.remove('pop');
+        void activeBtn.offsetWidth;
+        activeBtn.classList.add('pop');
+
+        if (catalogState.switchTimer) clearTimeout(catalogState.switchTimer);
+        const stage = document.querySelector('#projects-list .catalog-stage');
+        if (stage) stage.classList.add('exiting');
+        catalogState.switchTimer = setTimeout(() => {
+            catalogState.switchTimer = null;
+            renderProjectsCatalog({ animate: true });
+        }, 130);
+    };
+
+    if (searchInput) {
+        searchInput.addEventListener('input', () => {
+            catalogState.query = searchInput.value;
+            if (catalogState.switchTimer) {
+                clearTimeout(catalogState.switchTimer);
+                catalogState.switchTimer = null;
+            }
+            renderProjectsCatalog({ animate: false });
+        });
+    }
+
+    if (btnGrid && btnList) {
+        btnGrid.addEventListener('click', () => switchView('grid', btnGrid, btnList));
+        btnList.addEventListener('click', () => switchView('list', btnList, btnGrid));
+    }
 
     button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute('aria-expanded', 'false');
@@ -1546,7 +1766,34 @@ function copyTrack() {
     });
 }
 
-function copySpec(type) {
+function flashSpecCardCopied(card) {
+    if (!card) return;
+    const badge = card.querySelector('.spec-copy-badge');
+    card.classList.add('copied');
+    if (badge) {
+        const check = document.createElement('i');
+        check.className = 'fa-solid fa-check';
+        check.setAttribute('aria-hidden', 'true');
+        const label = document.createElement('span');
+        label.textContent = 'OK';
+        badge.replaceChildren(check, label);
+    }
+    const prev = specCopyTimers.get(card);
+    if (prev) clearTimeout(prev);
+    const next = setTimeout(() => {
+        card.classList.remove('copied');
+        if (badge) {
+            const copyIcon = document.createElement('i');
+            copyIcon.className = 'fa-regular fa-copy';
+            copyIcon.setAttribute('aria-hidden', 'true');
+            badge.replaceChildren(copyIcon);
+        }
+        specCopyTimers.delete(card);
+    }, 1400);
+    specCopyTimers.set(card, next);
+}
+
+function copySpec(type, cardEl = null) {
     let value = '';
     let icon = 'fa-solid fa-microchip';
 
@@ -1574,12 +1821,13 @@ function copySpec(type) {
     }
     if (value && value !== '...') {
         copyToClipboard(value).then((copied) => {
+            if (copied) flashSpecCardCopied(cardEl);
             showCopyResult({ icon, title: type.toUpperCase(), message: `${value} copied`, progressBarColor: '#22c55e' }, copied);
         });
     }
 }
 
-function copyAllSpecs() {
+function copyAllSpecs(buttonEl = null) {
     const specs = CONFIG.system_specs;
     if (!specs) return;
 
@@ -1590,6 +1838,29 @@ SSD: ${specs.storage}
 PLATFORM: ${specs.platform || 'WINDOWS'}`;
 
     copyToClipboard(allText).then((copied) => {
+        if (copied && buttonEl) {
+            buttonEl.classList.add('copied');
+            const check = document.createElement('i');
+            check.className = 'fa-solid fa-check';
+            check.setAttribute('aria-hidden', 'true');
+            const text = document.createElement('span');
+            text.textContent = 'Copied all specs';
+            buttonEl.replaceChildren(check, text);
+
+            const prev = specCopyTimers.get(buttonEl);
+            if (prev) clearTimeout(prev);
+            const next = setTimeout(() => {
+                buttonEl.classList.remove('copied');
+                const copyIcon = document.createElement('i');
+                copyIcon.className = 'fa-regular fa-copy';
+                copyIcon.setAttribute('aria-hidden', 'true');
+                const label = document.createElement('span');
+                label.textContent = 'Copy all specs';
+                buttonEl.replaceChildren(copyIcon, label);
+                specCopyTimers.delete(buttonEl);
+            }, 1600);
+            specCopyTimers.set(buttonEl, next);
+        }
         showCopyResult({
             icon: 'fa-solid fa-copy',
             title: 'SPECS',

@@ -105,33 +105,40 @@ window.CONFIG = {
         }
     ],
 
-    // Projects popup
+    // Projects catalog
     projects: [
         {
             enabled: true,
+            status: "active",
             title: "engivpn",
             description: "VPN-сервис для стабильного и удобного доступа без лишнего шума.",
             icon: "assets/images/vpn-icon.png",
             link_text: "Telegram-бот",
             url: "https://t.me/engivpn_bot",
             secondary_link_text: "Личный кабинет",
-            secondary_url: "https://nodeengivpn.nya.pub"
+            secondary_url: "https://nodeengivpn.nya.pub",
+            accent: "#4ade80"
         },
         {
             enabled: true,
+            status: "active",
             title: "ReWave",
             description: "Мощный исполнитель скриптов для Roblox, созданный для того, чтобы вы могли максимально эффективно использовать скрипты.",
             icon: "assets/images/GradientWave.png",
             link_text: "Сайт",
             url: "https://re-wave.vercel.app",
+            accent: "#38bdf8"
         },
         {
             enabled: true,
+            status: "active",
             title: "Vibes",
+            short_description: "Мод Vibes (RU, ванила, поддержка ВК): питч-шифтер, скорость и реверберация.",
             description: "Модифицированная версия расширения Vibes (русский язык, ваниловый режим, поддержка ВК).\nОписание: Питч-шифтер, регулятор скорости и реверберация для любого видео или аудио. Включает в себя эффекты slowed+reverb, пресеты в стиле nightcore и бодрящего краба!",
             icon: "assets/images/Vibes.png",
             link_text: "GitHub",
             url: "https://github.com/engix3/vibes-modded/releases",
+            accent: "#c084fc"
         }
     ],
 

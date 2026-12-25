@@ -91,16 +91,20 @@
                 style="background: radial-gradient(600px circle at var(--x, 50%) var(--y, 50%), rgba(255,255,255,0.15), transparent 40%);">
             </div>
 
-            <div
-                class="absolute top-4 left-4 z-20 text-[10px] text-neutral-600 mono-font tracking-[0.2em] select-none fade-in-stagger delay-300">
-                [INS]
-            </div>
+            <!-- Header Actions (symmetric corner controls) -->
+            <button id="projects-btn" type="button"
+                class="header-action-btn absolute top-3 left-3 z-20 fade-in-stagger delay-300 click-animate hidden"
+                aria-label="Open projects catalog">
+                <i class="fa-solid fa-table-cells-large text-[10px]" aria-hidden="true"></i>
+                <span class="text-[10px] mono-font">PROJECTS</span>
+                <span id="projects-count" class="header-action-count">0</span>
+            </button>
 
             <!-- Specs Button (visible on all devices, inside card) -->
             <button id="mobile-specs-btn" type="button"
-                class="absolute top-3 right-3 z-20 px-2 py-1 rounded-lg bg-black/20 backdrop-blur-sm border border-white/10 flex items-center gap-1.5 text-green-400 hover:bg-black/40 transition-all duration-300 cursor-pointer fade-in-stagger delay-300 click-animate"
+                class="header-action-btn absolute top-3 right-3 z-20 fade-in-stagger delay-300 click-animate"
                 aria-label="View system specifications">
-                <i class="fa-solid fa-microchip text-xs"></i>
+                <i class="fa-solid fa-microchip text-xs" aria-hidden="true"></i>
                 <span class="text-[10px] mono-font">SPECS</span>
             </button>
 
@@ -125,15 +129,6 @@
                 </div>
 
                 <div id="time-greeting" class="text-[10px] text-neutral-500 mb-6 mono-font fade-in-stagger delay-100">
-                </div>
-
-                <div class="w-full flex justify-center mb-4 fade-in-stagger delay-200">
-                    <button id="projects-btn" type="button"
-                        class="projects-btn click-animate hidden"
-                        aria-label="Open projects">
-                        <i class="fa-solid fa-diagram-project text-[11px]"></i>
-                        <span>Projects</span>
-                    </button>
                 </div>
 
                 <!-- Discord Status -->
@@ -247,79 +242,121 @@
                     class="flex flex-wrap justify-center gap-3 mb-2 fade-in-stagger delay-400 max-w-[95%]">
                     <!-- Links will be injected here -->
                 </div>
+
+                <div class="text-[9px] text-neutral-600/80 mono-font tracking-[0.2em] select-none mt-2 fade-in-stagger delay-400">
+                    [INS / H]
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Specs Popup -->
     <div id="mobile-specs-popup" role="dialog" aria-modal="true" aria-labelledby="mobile-specs-title"
-        class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300">
-        <div class="glass-card rounded-2xl p-5 max-w-xs w-full text-center relative transform scale-95 transition-all duration-300"
+        class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300">
+        <div class="glass-card rounded-2xl p-5 max-w-md w-full text-left relative transform scale-95 transition-all duration-300 max-h-[85vh] overflow-y-auto"
             id="mobile-specs-content">
-            <button id="close-specs-popup"
-                class="absolute top-3 right-3 text-neutral-400 hover:text-white transition-colors cursor-pointer"
+            <button id="close-specs-popup" type="button"
+                class="absolute top-3.5 right-3.5 text-neutral-400 hover:text-white transition-colors cursor-pointer"
                 aria-label="Close specifications panel">
-                <i class="fa-solid fa-xmark text-lg"></i>
+                <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
             </button>
-            <h3 id="mobile-specs-title" class="text-base font-bold text-white mb-3 flex items-center justify-center gap-2 spec-title">
-                <i class="fa-solid fa-microchip text-green-400"></i>
-                System Specs
-            </h3>
-            <div class="space-y-2 mono-font text-xs text-left">
-                <button type="button" class="spec-row flex justify-between items-center p-2 bg-white/5 rounded-lg cursor-pointer border border-transparent w-full text-left"
-                    data-copy-spec="cpu" aria-label="Copy CPU specification">
-                    <span class="text-neutral-400"><i class="fa-solid fa-microchip w-4 spec-icon text-green-400"></i>
-                        CPU</span>
-                    <span class="text-green-400 spec-value" id="mobile-spec-cpu">...</span>
+
+            <div class="mb-3 pr-7 pb-3 border-b border-white/10">
+                <h3 id="mobile-specs-title" class="text-base font-bold text-white mono-font flex items-center gap-2">
+                    <i class="fa-solid fa-microchip text-green-400 text-sm" aria-hidden="true"></i>
+                    <span>System Specs</span>
+                </h3>
+                <p class="text-[10px] text-neutral-500 mono-font mt-0.5">// 5 components · click to copy</p>
+            </div>
+
+            <div class="spec-grid">
+                <button type="button" class="spec-card" data-copy-spec="cpu" aria-label="Copy CPU specification">
+                    <div class="flex items-center gap-2 w-full">
+                        <div class="spec-icon-box"><i class="fa-solid fa-microchip" aria-hidden="true"></i></div>
+                        <span class="spec-label">CPU</span>
+                        <span class="spec-copy-badge"><i class="fa-regular fa-copy" aria-hidden="true"></i></span>
+                    </div>
+                    <span class="spec-value" id="mobile-spec-cpu">...</span>
                 </button>
-                <button type="button" class="spec-row flex justify-between items-center p-2 bg-white/5 rounded-lg cursor-pointer border border-transparent w-full text-left"
-                    data-copy-spec="gpu" aria-label="Copy GPU specification">
-                    <span class="text-neutral-400"><i class="fa-solid fa-display w-4 spec-icon text-green-400"></i>
-                        GPU</span>
-                    <span class="text-green-400 spec-value" id="mobile-spec-gpu">...</span>
+                <button type="button" class="spec-card" data-copy-spec="gpu" aria-label="Copy GPU specification">
+                    <div class="flex items-center gap-2 w-full">
+                        <div class="spec-icon-box"><i class="fa-solid fa-display" aria-hidden="true"></i></div>
+                        <span class="spec-label">GPU</span>
+                        <span class="spec-copy-badge"><i class="fa-regular fa-copy" aria-hidden="true"></i></span>
+                    </div>
+                    <span class="spec-value" id="mobile-spec-gpu">...</span>
                 </button>
-                <button type="button" class="spec-row flex justify-between items-center p-2 bg-white/5 rounded-lg cursor-pointer border border-transparent w-full text-left"
-                    data-copy-spec="ram" aria-label="Copy RAM specification">
-                    <span class="text-neutral-400"><i class="fa-solid fa-memory w-4 spec-icon text-green-400"></i>
-                        RAM</span>
-                    <span class="text-green-400 spec-value" id="mobile-spec-ram">...</span>
+                <button type="button" class="spec-card" data-copy-spec="ram" aria-label="Copy RAM specification">
+                    <div class="flex items-center gap-2 w-full">
+                        <div class="spec-icon-box"><i class="fa-solid fa-memory" aria-hidden="true"></i></div>
+                        <span class="spec-label">RAM</span>
+                        <span class="spec-copy-badge"><i class="fa-regular fa-copy" aria-hidden="true"></i></span>
+                    </div>
+                    <span class="spec-value" id="mobile-spec-ram">...</span>
                 </button>
-                <button type="button" class="spec-row flex justify-between items-center p-2 bg-white/5 rounded-lg cursor-pointer border border-transparent w-full text-left"
-                    data-copy-spec="storage" aria-label="Copy storage specification">
-                    <span class="text-neutral-400"><i class="fa-solid fa-hard-drive w-4 spec-icon text-green-400"></i>
-                        SSD</span>
-                    <span class="text-green-400 spec-value" id="mobile-spec-storage">...</span>
+                <button type="button" class="spec-card" data-copy-spec="storage" aria-label="Copy storage specification">
+                    <div class="flex items-center gap-2 w-full">
+                        <div class="spec-icon-box"><i class="fa-solid fa-hard-drive" aria-hidden="true"></i></div>
+                        <span class="spec-label">SSD</span>
+                        <span class="spec-copy-badge"><i class="fa-regular fa-copy" aria-hidden="true"></i></span>
+                    </div>
+                    <span class="spec-value" id="mobile-spec-storage">...</span>
                 </button>
-                <button type="button" class="spec-row flex justify-between items-center p-2 bg-white/5 rounded-lg cursor-pointer border border-transparent w-full text-left"
-                    data-copy-spec="platform" aria-label="Copy platform specification">
-                    <span class="text-neutral-400"><i class="fa-brands fa-windows w-4 spec-icon text-green-400"></i>
-                        PLATFORM</span>
-                    <span class="text-green-400 spec-value" id="mobile-spec-platform">WINDOWS</span>
+                <button type="button" class="spec-card spec-card-full" data-copy-spec="platform" aria-label="Copy platform specification">
+                    <div class="spec-icon-box"><i class="fa-brands fa-windows" aria-hidden="true"></i></div>
+                    <div class="flex-1 min-w-0">
+                        <div class="spec-label">PLATFORM</div>
+                        <div class="spec-value mt-1" id="mobile-spec-platform">WINDOWS</div>
+                    </div>
+                    <span class="spec-copy-badge"><i class="fa-regular fa-copy" aria-hidden="true"></i></span>
                 </button>
             </div>
+
             <!-- Copy All Button -->
-            <button id="copy-all-specs" type="button"
-                class="spec-copy-btn click-animate mt-4 w-full py-2.5 px-4 rounded-xl text-xs mono-font transition-all duration-300 flex items-center justify-center gap-2">
-                <i class="fa-regular fa-copy"></i>
-                <span>COPY ALL SPECS</span>
+            <button id="copy-all-specs" type="button" class="spec-copy-all click-animate">
+                <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                <span>Copy all specs</span>
             </button>
         </div>
     </div>
 
-    <!-- Projects Popup -->
+    <!-- Projects Catalog Popup -->
     <div id="projects-popup" role="dialog" aria-modal="true" aria-labelledby="projects-title"
-        class="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300">
+        class="fixed inset-0 z-[9998] flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300">
         <div id="projects-content"
-            class="glass-card rounded-2xl p-5 max-w-sm w-full relative transform scale-95 transition-all duration-300 text-left">
-            <button id="close-projects-popup"
-                class="absolute top-3 right-3 text-neutral-400 hover:text-white transition-colors cursor-pointer"
+            class="glass-card rounded-2xl p-5 max-w-2xl w-full relative transform scale-95 transition-all duration-300 text-left max-h-[85vh] flex flex-col">
+            <button id="close-projects-popup" type="button"
+                class="absolute top-3.5 right-3.5 text-neutral-400 hover:text-white transition-colors cursor-pointer"
                 aria-label="Close projects panel">
-                <i class="fa-solid fa-xmark text-lg"></i>
+                <i class="fa-solid fa-xmark text-lg" aria-hidden="true"></i>
             </button>
 
-            <h3 id="projects-title" class="projects-popup-title">My Projects</h3>
+            <div class="mb-3 pr-7 flex items-baseline justify-between gap-2 flex-wrap">
+                <h3 id="projects-title" class="text-base font-bold text-white mono-font flex items-center gap-2">
+                    <i class="fa-solid fa-table-cells-large text-green-400 text-sm" aria-hidden="true"></i>
+                    <span>Projects Catalog</span>
+                </h3>
+                <span id="projects-showing" class="text-[10px] text-neutral-500 mono-font">// 0 projects</span>
+            </div>
 
-            <div id="projects-list" class="projects-list"></div>
+            <div class="flex items-center gap-2 mb-3 pb-3 border-b border-white/10 flex-wrap">
+                <div class="catalog-search-wrap">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                    <input id="projects-search" type="search" class="catalog-search"
+                        placeholder="search projects..." aria-label="Search projects">
+                </div>
+                <div id="projects-view-toggle" class="catalog-view-toggle" data-view="grid" role="group" aria-label="Switch projects layout">
+                    <div class="catalog-view-indicator" aria-hidden="true"></div>
+                    <button id="projects-view-grid" type="button" class="catalog-view-btn active" title="Grid view" aria-label="Grid view" aria-pressed="true">
+                        <i class="fa-solid fa-grip" aria-hidden="true"></i>
+                    </button>
+                    <button id="projects-view-list" type="button" class="catalog-view-btn" title="List view" aria-label="List view" aria-pressed="false">
+                        <i class="fa-solid fa-list" aria-hidden="true"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="projects-list" class="catalog-scroll"></div>
         </div>
     </div>
 
