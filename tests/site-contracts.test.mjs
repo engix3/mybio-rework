@@ -50,10 +50,11 @@ test('local asset and script paths point to existing files', async () => {
         'assets/cursor/link.cur',
         'assets/images/bg-poster.webp',
         'assets/images/discord-hypesquad-bravery.png',
-        'assets/images/GradientWave.png',
+        'assets/images/engilink-logo.png',
+        'assets/images/engimc-launcher-logo.png',
+        'assets/images/modded-vibes-logo.png',
+        'assets/images/rewave-logo.png',
         'assets/images/screenshot.webp',
-        'assets/images/Vibes.png',
-        'assets/images/vpn-icon.png',
         'assets/video/hatsune-miku-nostalgic-night-moewalls-com-1080p.webm',
         'assets/video/hatsune-miku-nostalgic-night-moewalls-com.mp4'
     ];

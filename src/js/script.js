@@ -21,6 +21,19 @@ const catalogState = {
     switchTimer: null
 };
 const specCopyTimers = new WeakMap();
+const PROJECT_STATUS_PRESETS = {
+    active: { color: '#4ade80', label: 'ACTIVE' },
+    beta: { color: '#fbbf24', label: 'BETA' },
+    wip: { color: '#38bdf8', label: 'WIP' },
+    soon: { color: '#c084fc', label: 'SOON' },
+    paused: { color: '#fb923c', label: 'PAUSED' },
+    maintenance: { color: '#f59e0b', label: 'MAINTENANCE' },
+    broken: { color: '#f87171', label: 'OFFLINE' },
+    down: { color: '#f87171', label: 'OFFLINE' },
+    offline: { color: '#f87171', label: 'OFFLINE' },
+    private: { color: '#a1a1aa', label: 'PRIVATE' },
+    archived: { color: '#71717a', label: 'ARCHIVE' }
+};
 
 // Initialize Services
 initConfig();
@@ -1210,10 +1223,23 @@ function projectIconClassForUrl(url) {
     return 'fa-solid fa-globe';
 }
 
-function projectStatusMeta(status) {
-    if (status === 'beta') return { color: '#fbbf24', label: 'BETA' };
-    if (status === 'archived') return { color: '#71717a', label: 'ARCHIVE' };
-    return { color: '#4ade80', label: 'ACTIVE' };
+function sanitizeHexColor(value) {
+    if (typeof value !== 'string') return null;
+    const trimmed = value.trim();
+    return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(trimmed) ? trimmed : null;
+}
+
+function projectStatusMeta(status, statusColor = null) {
+    const customColor = sanitizeHexColor(statusColor);
+    const raw = typeof status === 'string' ? status.trim() : '';
+    if (!raw) return { color: customColor || '#4ade80', label: 'ACTIVE' };
+
+    const preset = PROJECT_STATUS_PRESETS[raw.toLowerCase()];
+    if (preset) {
+        return { color: customColor || preset.color, label: preset.label };
+    }
+
+    return { color: customColor || '#4ade80', label: raw.toUpperCase() };
 }
 
 function createProjectLink(url, label, isSecondary = false) {
@@ -1348,7 +1374,7 @@ function renderProjectsCatalog({ animate = true } = {}) {
     }
 
     filtered.forEach((project, idx) => {
-        const st = projectStatusMeta(project.status);
+        const st = projectStatusMeta(project.status, project.status_color);
         const delay = `${Math.min(idx, 10) * 32}ms`;
 
         if (catalogState.view === 'list') {

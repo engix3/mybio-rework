@@ -106,40 +106,63 @@ window.CONFIG = {
     ],
 
     // Projects catalog
+    // Доступные пресеты status:
+    //   "active"      -> ACTIVE (зелёный)
+    //   "beta"        -> BETA (жёлтый)
+    //   "wip"         -> WIP (голубой)
+    //   "soon"        -> SOON (фиолетовый)
+    //   "paused"      -> PAUSED (оранжевый)
+    //   "maintenance" -> MAINTENANCE (янтарный)
+    //   "broken" / "down" / "offline" -> OFFLINE (красный)
+    //   "private"     -> PRIVATE (серый)
+    //   "archived"    -> ARCHIVE (тёмно-серый)
+    // Можно указать любой свой текст в status (выведется ВЕРХНИМ РЕГИСТРОМ),
+    // а цвет задать через необязательное поле status_color: "#hex".
     projects: [
         {
             enabled: true,
             status: "active",
-            title: "engivpn",
-            description: "VPN-сервис для стабильного и удобного доступа без лишнего шума.",
-            icon: "assets/images/vpn-icon.png",
-            link_text: "Telegram-бот",
-            url: "https://t.me/engivpn_bot",
-            secondary_link_text: "Личный кабинет",
-            secondary_url: "https://nodeengivpn.nya.pub",
-            accent: "#4ade80"
+            title: "engilink",
+            description: "Быстрый, стабильный VPN на своих серверах",
+            icon: "assets/images/engilink-logo.png",
+            link_text: "Сайт",
+            url: "https://engilink.ru",
+            secondary_link_text: "Telegram-бот",
+            secondary_url: "https://t.me/engivpn_bot",
+            accent: "#A9C2FF"
         },
         {
             enabled: true,
-            status: "active",
+            status: "paused",
             title: "ReWave",
             description: "Мощный исполнитель скриптов для Roblox, созданный для того, чтобы вы могли максимально эффективно использовать скрипты.",
-            icon: "assets/images/GradientWave.png",
+            icon: "assets/images/rewave-logo.png",
             link_text: "Сайт",
             url: "https://re-wave.vercel.app",
-            accent: "#38bdf8"
+            accent: "#0285C8"
         },
         {
             enabled: true,
-            status: "active",
+            status: "beta",
             title: "Vibes",
             short_description: "Мод Vibes (RU, ванила, поддержка ВК): питч-шифтер, скорость и реверберация.",
             description: "Модифицированная версия расширения Vibes (русский язык, ваниловый режим, поддержка ВК).\nОписание: Питч-шифтер, регулятор скорости и реверберация для любого видео или аудио. Включает в себя эффекты slowed+reverb, пресеты в стиле nightcore и бодрящего краба!",
-            icon: "assets/images/Vibes.png",
+            icon: "assets/images/modded-vibes-logo.png",
             link_text: "GitHub",
             url: "https://github.com/engix3/vibes-modded/releases",
-            accent: "#c084fc"
+            accent: "#D97706"
+        },
+		{
+            enabled: true,
+            status: "private",
+            title: "engimc launcher",
+            description: "Минималистичный портативный-лаунчер Minecraft для игры с друзьями",
+            icon: "assets/images/engimc-launcher-logo.png",
+            link_text: "GitHub",
+            url: "https://github.com/engix3/engimc-assets/releases",
+            accent: "#7747DB"
         }
+		
     ],
 
     // Integrations
